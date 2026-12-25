@@ -204,11 +204,16 @@ myfriendz/
 
 1. **Stage 0 — CI + schema baseline**: Add CI configuration (`.github/workflows/` or equivalent). Export the current v1 Room schema (`exportSchema = true`). Verify the exported schema matches the Friend entity. **Outcome: CI green on origin/master, v1 schema exported.**
 
-2. **Stage 1 — Separate layers**: Ensure domain layer (UseCases, Repository interfaces) is clean and testable. Ensure ViewModels are platform-agnostic (no Android imports). Add unit tests for any gaps. Replace `java.time.LocalDate` with `kotlinx.datetime.LocalDate` in commonMain (Friend.kt, FriendUseCase.kt, Converters.kt). **Outcome: same `com.egarcia.myfriendz` package, same `applicationId`, same APK, but with clean layer separation and no `java.time` in common.**
+2. **Stage 1 — Separate layers**: Ensure domain layer (UseCases, Repository interfaces) is clean and testable. Ensure ViewModels are platform-agnostic (no Android imports). Add unit tests for any gaps. Replace `java.time.LocalDate` with `kotlinx.datetime.LocalDate` in the files that will become shared (Friend.kt, FriendUseCase.kt, Converters.kt). **Outcome: same `com.egarcia.myfriendz` package, same `applicationId`, same APK, but with clean layer separation and no `java.time` in the future shared module.**
 
-3. **Stage 2 — Create `:shared` + `:androidApp`**: Create `:shared` module with `commonMain` source set. Move platform-agnostic code (domain, data models, use cases, repositories) into `:shared`. Create `:androidApp` module as the Android shell (Application, MainActivity). Keep Room 2.7.2 (multiplatform — `room-runtime-iosarm64`, `room-runtime-jvm` confirmed). Define entities, DAOs, and schema in commonMain; provide `BundledSQLiteDriver` / `NativeSQLiteDriver` in androidMain. **Outcome: `:shared` + `:androidApp` modules, Room 2.7.2 with schema export, v1→v2 migration written and tested.**
+3. **Stage 2 — Create `:shared` + `:androidApp`**: Create `:shared` module with `commonMain` source set. Move platform-agnostic code (domain, data models, use cases, repositories) into `:shared`. Create `:androidApp` module as the Android shell (Application, MainActivity). Keep Room 2.7.2 (multiplatform — `room-runtime-iosarm64`, `room-runtime-jvm` confirmed). Define entities, DAOs, and schema in commonMain; provide `BundledSQLiteDriver` / `NativeSQLiteDriver` in androidMain. Keep existing XML screens and Fragments unchanged — UI migration is in Stage 3. **Outcome: `:shared` + `:androidApp` modules, Room 2.7.2 with schema export, v1→v2 migration written and tested, XML UI preserved.**
 
-4. **Stage 3 — Compose UI migration (screen by screen)**: Migrate FriendsList, FriendDetails, AddFriend, EditFriend screens to Compose. Replace RecyclerView/ListAdapter with Compose LazyColumn. Replace Fragments + Navigation Component with Compose Navigation. Replace Data Binding with Compose UI. **Outcome: All screens use Compose; no XML layouts remain.**
+4. **Stage 3 — Compose UI migration (screen by screen)**:
+   1. Migrate FriendsList screen to Compose (RecyclerView → LazyColumn).
+   2. Migrate FriendDetails screen to Compose.
+   3. Migrate AddFriend screen to Compose.
+   4. Migrate EditFriend screen to Compose.
+   Replace Fragments + Navigation Component with Compose Navigation. Replace Data Binding with Compose UI. **Outcome: All screens use Compose; no XML layouts remain.**
 
 5. **Stage 4 — Optional: Include local commits**: If the owner decides to bring in the Tag/FriendTag system and Cadence enum, add v1→v2 (or v2→v3) migration with proper `MigrationTestHelper` tests. **Outcome: Tag system and Cadence enum in production.**
 
