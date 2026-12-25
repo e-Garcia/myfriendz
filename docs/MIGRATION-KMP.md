@@ -101,7 +101,7 @@ myfriendz/
 | RecyclerView + ListAdapter | `LazyColumn` + `items()` | Compose-native list |
 | Fragments | Compose `@Composable` functions | No Fragment lifecycle |
 | Hilt (Android DI) | Koin (multiplatform DI) or constructor DI | Koin has MP support; or keep Hilt for androidApp only and use constructor DI in common |
-| **Room 2.7.2 (Android)** | **Room 3.x (KMP)** — see Database Strategy below | Room is now a first-class KMP library (official docs: developer.android.com/kotlin/multiplatform/room). Room 3.x (stable 3.0.3+, Sept 2026) is KMP-first with `SQLiteDriver` API, KSP-only, coroutine-only DAOs. Supports Android, iOS, JVM, JS/Wasm. |
+|- **Room 2.7.2 (Android)** | **Room 2.7.2 (KMP)** — see Database Strategy below | Room 2.7.2 ships `room-runtime-iosarm64` and `room-runtime-jvm` (confirmed in `group-index.xml`). It supports Android, iOS arm64, and JVM targets. Room 3.x (stable 3.0.3+, Sept 2026) is a separate later upgrade with additional targets (JS/Wasm) and API changes (KSP-only, coroutine-only DAOs). See Database Strategy. |
 | libphonenumber (Android) | Kotlin port or common Kotlin impl | `phonenumbers` Kotlin wrapper exists |
 | androidx.lifecycle.* | `kotlinx-coroutines` + `lifecycle-compose` (MP) | Compose Multiplatform lifecycle |
 | androidx.core.ktx | Compose Multiplatform core | Part of the Compose MP SDK |
@@ -113,10 +113,10 @@ myfriendz/
 - **Decision**: Koin is the better fit for multiplatform. See open decision #1.
 
 ### Database Strategy
-- **Room 2.7.2 (current)**: The Android line (`androidx.room.*`). Room 2.7.2 is Android-only by default but can be used in a KMP project with platform-specific database builders in `androidMain` source sets.
-- **Room 3.x (recommended for KMP)**: The KMP-first line (`androidx.room3.*`). Stable as of 2026-09-09 (version 3.0.3). Uses `SQLiteDriver` (not `SupportSQLiteOpenHelper`), KSP-only, coroutine-only DAOs. Supports Android, iOS, JVM, JS/Wasm. This is the official multiplatform path per developer.android.com/kotlin/multiplatform/room.
-- **SQLDelight (alternative)**: A mature multiplatform database option with a different API. Use only if Room 3.x does not meet a specific requirement.
-- **Decision**: Migrate to Room 3.x for the KMP migration (not SQLDelite). Room 3.x is the officially supported KMP path. Keep Room in androidMain for Android-specific database builder wiring; define entities, DAOs, and schema in commonMain.
+- **Room 2.7.2 (current, recommended for migration)**: The Android line (`androidx.room.*`). Room 2.7.2 ships `room-runtime-iosarm64` and `room-runtime-jvm` (confirmed in `group-index.xml` at `dl.google.com/android/maven2/androidx/room/group-index.xml`). It supports Android, iOS arm64, and JVM targets — making it a first-class multiplatform library. The `SQLiteDriver` API is available in 2.7.2. Use Room 2.x for the KMP migration.
+- **Room 3.x (later upgrade, not required for KMP)**: The KMP-first line (`androidx.room3.*`). Stable as of 2026-09-09 (version 3.0.3). Adds JS/Wasm targets, KSP-only compilation, and coroutine-only DAOs. A separate future upgrade when these features are needed.
+- **SQLDelight (alternative)**: A mature multiplatform database option with a different API. Use only if Room 2.7.2 does not meet a specific requirement.
+- **Decision**: Keep Room 2.7.2 for the KMP migration (move to KMP setup). Define entities, DAOs, and schema in commonMain; provide platform-specific `SQLiteDriver` in `androidMain` source set. Room 3.x is a separate later upgrade with its own justification (JS/Wasm targets, KSP-only, coroutine-only DAOs).
 
 #### Migration and Data Safety (critical — user's only copy of friends list)
 - **Current state**: `@Database(entities = [Friend::class], version = 1, exportSchema = false)` (FriendDatabase.kt line 12). No schema export.
@@ -172,7 +172,7 @@ myfriendz/
 
 3. **Data Binding → Compose**: All XML layouts (6 files) must be rewritten as Compose composables. Data Binding expressions (two-way binding, binding adapters) must be replaced with Compose state management. **Mitigation**: Rewrite screen by screen, starting with the simplest (AddFriend, EditFriend), then Details, then List.
 
-4. **Room for multiplatform**: Room 2.7.2 is Android-only. Room 3.x (stable 3.0.3+, Sept 2026) is the official KMP-first library (developer.android.com/kotlin/multiplatform/room). **Mitigation**: Migrate to Room 3.x. Define entities, DAOs, and schema in commonMain; provide platform-specific `SQLiteDriver` in androidMain source set. If iOS is needed before Room 3.x is adopted, SQLDelite is the fallback.
+4. **Room for multiplatform**: Room 2.7.2 ships `room-runtime-iosarm64` and `room-runtime-jvm` (confirmed in `group-index.xml`). It supports Android, iOS arm64, and JVM targets — making it a first-class multiplatform library. **Mitigation**: Keep Room 2.7.2 for the KMP migration. Define entities, DAOs, and schema in commonMain; provide `BundledSQLiteDriver` / `NativeSQLiteDriver` in androidMain source set. Room 3.x is a separate later upgrade (JS/Wasm targets, KSP-only, coroutine-only DAOs) if needed in the future.
 
 5. **`java.time` in commonMain**: The codebase uses `java.time.LocalDate` in Friend.kt, Converters.kt, and FriendUseCase.kt. `commonMain` cannot import `java.*` classes (iOS, JS, Wasm targets have no JVM). **Mitigation**: Replace `java.time.LocalDate` with `kotlinx.datetime.LocalDate` (from `kotlinx-datetime` library). The Converters.kt TypeConverter pattern (serialize to ISO-8601 string, deserialize back) remains the same — just use `kotlinx.datetime.format` instead of `java.time.format`. The stored string values in SQLite remain readable as ISO-8601 date strings regardless of which library produced them.
 
@@ -186,7 +186,7 @@ myfriendz/
 
 1. **DI framework for commonMain**: Koin (multiplatform-supported) vs. constructor DI (no framework) vs. keep Hilt for Android-only? Recommended: Koin for commonMain, Hilt for androidApp Android-specific bindings.
 
-2. **Room version**: Keep Room 2.7.2 (Android line) vs. migrate to Room 3.x (KMP-first, stable 3.0.3+)? Recommended: Migrate to Room 3.x for the KMP migration.
+2. **Room version**: Keep Room 2.7.2 (multiplatform — ships `room-runtime-iosarm64` and `room-runtime-jvm` per `group-index.xml`) vs. migrate to Room 3.x (later upgrade, adds JS/Wasm, KSP-only, coroutine-only DAOs)? Recommended: Keep Room 2.7.2 for the KMP migration; Room 3.x is a separate later upgrade with its own justification.
 
 3. **Room schema migration for Tag/FriendTag**: Add Tag/FriendTag entities in the first Compose migration (requires v1→v2 migration) or wait until a later stage? **Owner decision**: The Tag/FriendTag entities exist only on local commits (`7eebd7c`, `151a76d`) on branch `feat/contact-tags-filtering` which does not exist on origin/master. The local branch contains Cadence enum, CustomCadence data class, Tag/FriendTag entities, TagDao, TagRepository/TagRepositoryImpl, TagUseCase/GetAllTags. On origin/master (the base of this worktree), only FriendRepository.kt and FriendUseCase.kt exist in the domain layer. **Decision required: bring these local commits into the migration (merge into origin/master first), or discard them entirely.**
 
@@ -206,7 +206,7 @@ myfriendz/
 
 2. **Stage 1 — Separate layers**: Ensure domain layer (UseCases, Repository interfaces) is clean and testable. Ensure ViewModels are platform-agnostic (no Android imports). Add unit tests for any gaps. Replace `java.time.LocalDate` with `kotlinx.datetime.LocalDate` in commonMain (Friend.kt, FriendUseCase.kt, Converters.kt). **Outcome: same `com.egarcia.myfriendz` package, same `applicationId`, same APK, but with clean layer separation and no `java.time` in common.**
 
-3. **Stage 2 — Create `:shared` + `:androidApp`**: Create `:shared` module with `commonMain` source set. Move platform-agnostic code (domain, data models, use cases, repositories) into `:shared`. Create `:androidApp` module as the Android shell (Application, MainActivity). Migrate Room to Room 3.x: define entities, DAOs, and schema in commonMain; provide `NativeSQLiteDriver` / `BundledSQLiteDriver` in androidMain. **Outcome: `:shared` + `:androidApp` modules, Room 3.x with schema export, v1→v2 migration written and tested.**
+3. **Stage 2 — Create `:shared` + `:androidApp`**: Create `:shared` module with `commonMain` source set. Move platform-agnostic code (domain, data models, use cases, repositories) into `:shared`. Create `:androidApp` module as the Android shell (Application, MainActivity). Keep Room 2.7.2 (multiplatform — `room-runtime-iosarm64`, `room-runtime-jvm` confirmed). Define entities, DAOs, and schema in commonMain; provide `BundledSQLiteDriver` / `NativeSQLiteDriver` in androidMain. **Outcome: `:shared` + `:androidApp` modules, Room 2.7.2 with schema export, v1→v2 migration written and tested.**
 
 4. **Stage 3 — Compose UI migration (screen by screen)**: Migrate FriendsList, FriendDetails, AddFriend, EditFriend screens to Compose. Replace RecyclerView/ListAdapter with Compose LazyColumn. Replace Fragments + Navigation Component with Compose Navigation. Replace Data Binding with Compose UI. **Outcome: All screens use Compose; no XML layouts remain.**
 

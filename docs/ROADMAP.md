@@ -23,21 +23,21 @@ Migrate `myfriendz` from a native Android app (XML + Fragments + Navigation Comp
 - The Converters.kt pattern (serialize to ISO-8601 string, deserialize back) remains the same — just use `kotlinx.datetime.format` instead of `java.time.format`. The stored string values in SQLite remain human-readable ISO-8601 dates regardless of which library produced them.
 - **Outcome**: same `com.egarcia.myfriendz` package, same `applicationId`, same APK, but with clean layer separation and zero `java.time` imports in commonMain.
 
-### Stage 2 — Create `:shared` + `:androidApp` + migrate Room to 3.x
+### Stage 2 — Create `:shared` + `:androidApp` + keep Room 2.7.2 (multiplatform)
 - Create `:shared` module with `commonMain` source set.
 - Move platform-agnostic code (domain, data models, use cases, repositories) into `:shared`.
 - Create `:androidApp` module as the Android shell (Application, MainActivity).
-- Migrate Room 2.7.2 → Room 3.x (KMP-first):
+- Keep Room 2.7.2 (multiplatform — `room-runtime-iosarm64` and `room-runtime-jvm` confirmed in `group-index.xml`):
   - Define entities, DAOs, and schema in `commonMain` (shared across all targets).
   - Provide platform-specific `SQLiteDriver` in `androidMain` (`BundledSQLiteDriver` for Android/JVM).
-  - Update version catalog (libs.versions.toml): add `room3` and `sqlite` dependencies.
+  - Update version catalog (libs.versions.toml): add `room` dependencies (2.7.2).
   - Set `exportSchema = true` in `@Database` annotation.
   - Write and test a v1→v2 migration (if Tag/FriendTag entities are included).
   - Verify migration with `MigrationTestHelper` on the JVM before shipping.
 - Replace Fragments + Navigation Component with Compose Navigation.
 - Replace Data Binding with Compose UI.
 - Keep `applicationId` and signing unchanged.
-- **Outcome**: `:shared` + `:androidApp` modules, Room 3.x with schema export, working Android APK with Compose UI, same data, same features.
+- **Outcome**: `:shared` + `:androidApp` modules, Room 2.7.2 with schema export, working Android APK with Compose UI, same data, same features.
 
 ### Stage 3 — Compose UI migration (screen by screen)
 - Migrate FriendsList screen to Compose.
@@ -74,7 +74,7 @@ Migrate `myfriendz` from a native Android app (XML + Fragments + Navigation Comp
 | M0 | Plan complete, issues filed (this PR) |
 | M1 | CI pipeline green, v1 schema exported (Stage 0) |
 | M2 | Clean layers, no `java.time` in commonMain, all tests green (Stage 1) |
-| M3 | `:shared` + `:androidApp` modules, Room 3.x, Compose UI on Android, same APK (Stage 2) |
+| M3 | `:shared` + `:androidApp` modules, Room 2.7.2 (multiplatform), Compose UI on Android, same APK (Stage 2) |
 | M4 | All screens migrated to Compose, no XML remaining (Stage 3) |
 | M5 | Tag/FriendTag + Cadence included (Stage 4, if owner opts in) |
 | M6 | iOS target (when needed) |
