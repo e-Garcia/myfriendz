@@ -6,35 +6,40 @@ Migrate `myfriendz` from a native Android app (XML + Fragments + Navigation Comp
 
 ## Stages
 
-### Stage 0 — Analyse and plan (this plan)
-- Read fleet standards (multiplatform.md, android.md, backlog.md, kanban-cards.md).
-- Inventory current code, dependencies, data model, and tests.
-- Define migration order and library replacements.
-- **Outcome**: this plan, PR, and backlog issues.
+### Stage 0 — CI + schema baseline (NEW)
+- Add CI configuration (`.github/workflows/` or equivalent). The worktree has no `.github` or `.forgejo` directories.
+- Configure CI to run: `./gradlew assembleDebug`, unit tests, lintDebug on every push.
+- Export the current v1 Room schema: set `exportSchema = true` in the `@Database` annotation, verify the exported JSON matches the current `Friend` entity.
+- **Outcome**: CI pipeline green on origin/master; v1 schema file exported and verified.
 
-### Stage 1 — Separate layers inside the Android module
+### Stage 1 — Separate layers + replace `java.time`
 - Ensure domain layer (UseCases, Repository interfaces) is clean and testable.
 - Ensure ViewModels are platform-agnostic (no Android imports).
 - Add unit tests for any gaps.
-- **Outcome**: same `com.egarcia.myfriendz` package, same `applicationId`, same APK, but with clean layer separation.
+- Replace `java.time.LocalDate` with `kotlinx.datetime.LocalDate` in all commonMain files:
+  - `Friend.kt` (uses `java.time.LocalDate`)
+  - `FriendUseCase.kt` (uses `java.time.LocalDate.now()`)
+  - `Converters.kt` (TypeConverter uses `java.time.format.DateTimeFormatter`)
+- The Converters.kt pattern (serialize to ISO-8601 string, deserialize back) remains the same — just use `kotlinx.datetime.format` instead of `java.time.format`. The stored string values in SQLite remain human-readable ISO-8601 dates regardless of which library produced them.
+- **Outcome**: same `com.egarcia.myfriendz` package, same `applicationId`, same APK, but with clean layer separation and zero `java.time` imports in commonMain.
 
-### Stage 2 — Create `:shared` (commonMain) and `:androidApp`
+### Stage 2 — Create `:shared` + `:androidApp` + migrate Room to 3.x
 - Create `:shared` module with `commonMain` source set.
-- Move platform-agnostic code (domain, data models, use cases, repositories, navigation graph as Compose) into `:shared`.
-- Create `:androidApp` module as the Android shell (Application, MainActivity, Compose UI).
+- Move platform-agnostic code (domain, data models, use cases, repositories) into `:shared`.
+- Create `:androidApp` module as the Android shell (Application, MainActivity).
+- Migrate Room 2.7.2 → Room 3.x (KMP-first):
+  - Define entities, DAOs, and schema in `commonMain` (shared across all targets).
+  - Provide platform-specific `SQLiteDriver` in `androidMain` (`BundledSQLiteDriver` for Android/JVM).
+  - Update version catalog (libs.versions.toml): add `room3` and `sqlite` dependencies.
+  - Set `exportSchema = true` in `@Database` annotation.
+  - Write and test a v1→v2 migration (if Tag/FriendTag entities are included).
+  - Verify migration with `MigrationTestHelper` on the JVM before shipping.
 - Replace Fragments + Navigation Component with Compose Navigation.
 - Replace Data Binding with Compose UI.
 - Keep `applicationId` and signing unchanged.
-- **Outcome**: Android APK builds and runs with Compose UI, same data, same features.
+- **Outcome**: `:shared` + `:androidApp` modules, Room 3.x with schema export, working Android APK with Compose UI, same data, same features.
 
-### Stage 3 — Replace Android-only dependencies with common libraries
-- Replace Hilt with Koin (or keep Hilt for Android, use constructor DI for common).
-- Replace Room with SQLDelite or keep Room for Android (multiplatform Room is experimental).
-- Replace libphonenumber with a common Kotlin implementation.
-- Move all `java.*` and `android.*` imports out of `commonMain`.
-- **Outcome**: `commonMain` has zero Android or Java imports.
-
-### Stage 4 — Compose UI migration (screen by screen)
+### Stage 3 — Compose UI migration (screen by screen)
 - Migrate FriendsList screen to Compose.
 - Migrate FriendDetails screen to Compose.
 - Migrate AddFriend screen to Compose.
@@ -42,6 +47,14 @@ Migrate `myfriendz` from a native Android app (XML + Fragments + Navigation Comp
 - Replace RecyclerView/ListAdapter with Compose LazyColumn.
 - Replace color-coded status logic with Compose theming.
 - **Outcome**: All screens use Compose; no XML layouts remain.
+
+### Stage 4 — Optional: Include local commits (owner decision)
+- If the owner decides to bring in the local commits from `feat/contact-tags-filtering`:
+  - Merge the local commits into origin/master (or carry them forward as new commits on the migration branch).
+  - Add v1→v2 (or v2→v3) migration for Tag/FriendTag entities.
+  - Write and test the migration with `MigrationTestHelper`.
+  - Include Cadence enum in the Friend entity (replace `frequency: String` with `cadence: Cadence`).
+- **Outcome**: Tag system and Cadence enum in production.
 
 ### Stage 5 — Add iOS target (optional, future)
 - Create iOS module with Xcode project.
@@ -59,9 +72,10 @@ Migrate `myfriendz` from a native Android app (XML + Fragments + Navigation Comp
 | Milestone | Description |
 |-----------|-------------|
 | M0 | Plan complete, issues filed (this PR) |
-| M1 | Clean layers, all tests green (Android APK unchanged) |
-| M2 | `:shared` + `:androidApp` modules, Compose UI on Android, same APK |
-| M3 | `commonMain` free of Android/Java imports |
-| M4 | All screens migrated to Compose, no XML remaining |
-| M5 | iOS target (when needed) |
-| M6 | Desktop target (when needed) |
+| M1 | CI pipeline green, v1 schema exported (Stage 0) |
+| M2 | Clean layers, no `java.time` in commonMain, all tests green (Stage 1) |
+| M3 | `:shared` + `:androidApp` modules, Room 3.x, Compose UI on Android, same APK (Stage 2) |
+| M4 | All screens migrated to Compose, no XML remaining (Stage 3) |
+| M5 | Tag/FriendTag + Cadence included (Stage 4, if owner opts in) |
+| M6 | iOS target (when needed) |
+| M7 | Desktop target (when needed) |
