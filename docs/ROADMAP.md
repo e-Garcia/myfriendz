@@ -78,3 +78,10 @@ Migrate `myfriendz` from a native Android app (XML + Fragments + Navigation Comp
 | M5 | Tag/FriendTag + Cadence included (Stage 4, if owner opts in) |
 | M6 | iOS target (when needed) |
 | M7 | Desktop target (when needed) |
+
+## Git State
+
+- **Remote**: `origin` → `git@github.com:e-Garcia/myfriendz.git` (fetch and push).
+- **Branch `feat/contact-tags-filtering`**: exists locally with 2 commits (`7eebd7c`, `151a76d`), has **never been pushed** to origin.
+- The commits contain: (1) `Cadence.kt` (Cadence enum with validate/display helpers), (2) 12 files including Tag/FriendTag entities, TagDao, TagRepository, TagUseCase, plus project docs and a phase-2 plan.
+- Whether to merge these local commits into origin/master (or discard them) is an owner decision.

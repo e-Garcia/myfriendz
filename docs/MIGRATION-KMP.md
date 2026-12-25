@@ -53,9 +53,15 @@
 ### Background Work
 - None (no WorkManager, no services, no alarms, no BroadcastReceivers)
 
+### Git remote (origin)
+- `origin` → `git@github.com:e-Garcia/myfriendz.git` (fetch and push). The branch `feat/contact-tags-filtering` exists locally but has **never been pushed** to origin.
+
 ### Local commits on `feat/contact-tags-filtering` (not on origin/master)
+
+Listed by: `git log --oneline origin/master..feat/contact-tags-filtering`
+
 1. `7eebd7c` — Adds `Cadence` enum (WEEKLY, BIWEEKLY, MONTHLY, CUSTOM) and `CustomCadence` data class for reminder domain model. Pure Kotlin, no Android imports. **These commits do not exist on origin/master.**
-2. `151a76d` (WIP) — Adds Tag/FriendTag entities, TagDao, TagRepository/TagRepositoryImpl, TagUseCase/GetAllTags, and a 942-line phase-2 plan. Local-only feature work. **These commits do not exist on origin/master.**
+2. `151a76d` (WIP) — 12 files, 1494 insertions: Tag/FriendTag entities, TagDao, TagRepository/TagRepositoryImpl, TagUseCase/GetAllTags, plus AGENTS.md, CLAUDE.md, .promptpilot files, and a 942-line phase-2 plan. Local-only feature work. **These commits do not exist on origin/master.**
 
 ### Existing product roadmap (from `docs/feature-roadmap.md`)
 - Phase 0: Stabilize (done)
