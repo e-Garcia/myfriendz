@@ -165,7 +165,7 @@ myfriendz/
 - Keep existing Espresso tests if needed (migrate to Compose testing).
 
 ### CI (per multiplatform.md MP-02)
-- **Stage 0 (new)**: Add CI configuration (`.github/workflows/` or `.forgejo/workflows/`). The worktree has no `.github` or `.forgejo` directories. CI must verify: `./gradlew assembleDebug`, unit tests, lintDebug on every push.
+- **Stage 0 (new)**: Add CI configuration with GitHub Actions (`.github/workflows/`). The repository has no CI yet. CI must verify: `./gradlew assembleDebug`, unit tests, lintDebug on every push.
 - Android: `./gradlew assembleDebug`, unit tests, lintDebug.
 - Desktop (when added): `./gradlew desktopJar`.
 - iOS (when added): compile iOS target.
@@ -178,15 +178,15 @@ myfriendz/
 
 3. **Data Binding → Compose**: All XML layouts (6 files) must be rewritten as Compose composables. Data Binding expressions (two-way binding, binding adapters) must be replaced with Compose state management. **Mitigation**: Rewrite screen by screen, starting with the simplest (AddFriend, EditFriend), then Details, then List.
 
-4. **Room for multiplatform**: Room 2.7.2 ships `room-runtime-iosarm64` and `room-runtime-jvm` (confirmed in `group-index.xml`). It supports Android, iOS arm64, and JVM targets — making it a first-class multiplatform library. **Mitigation**: Keep Room 2.7.2 for the KMP migration. Define entities, DAOs, and schema in commonMain; provide `BundledSQLiteDriver` / `NativeSQLiteDriver` in androidMain source set. Room 3.x is a separate later upgrade (JS/Wasm targets, KSP-only, coroutine-only DAOs) if needed in the future.
+4. **Room for multiplatform**: Room 2.7.2 ships `room-runtime-iosarm64` and `room-runtime-jvm` (confirmed in `group-index.xml`). It supports Android, iOS arm64, and JVM targets — making it a first-class multiplatform library. **Mitigation**: Keep Room 2.7.2 for the KMP migration. Define entities, DAOs, and schema in commonMain; provide the driver per platform (`BundledSQLiteDriver` or `AndroidSQLiteDriver` in androidMain, `NativeSQLiteDriver` or `BundledSQLiteDriver` in iosMain). Room 3.x is a separate later upgrade (JS/Wasm targets, KSP-only, coroutine-only DAOs) if needed in the future.
 
 5. **`java.time` in commonMain**: The codebase uses `java.time.LocalDate` in Friend.kt, Converters.kt, and FriendUseCase.kt. `commonMain` cannot import `java.*` classes (iOS, JS, Wasm targets have no JVM). **Mitigation**: Replace `java.time.LocalDate` with `kotlinx.datetime.LocalDate` (from `kotlinx-datetime` library). The Converters.kt TypeConverter pattern (serialize to ISO-8601 string, deserialize back) remains the same — just use `kotlinx.datetime.format` instead of `java.time.format`. The stored string values in SQLite remain readable as ISO-8601 date strings regardless of which library produced them.
 
 6. **Test coverage regression**: Current unit tests cover ViewModels but not UI. Compose UI tests are needed. **Mitigation**: Write Compose UI tests for each screen as it is migrated.
 
-7. **Local commits on feature branch**: The Tag/FriendTag system and Cadence enum are local-only (on branch `feat/contact-tags-filtering` which does not exist on origin/master). **Mitigation**: Whether to bring these commits into the migration is an owner decision (see Open Decisions #3). If included, they must be merged into origin/master first, or carried forward as new commits on the migration branch.
+7. **Local commits on feature branch**: The Tag/FriendTag system and Cadence enum are local-only (on branch `feat/contact-tags-filtering` which is local only and not pushed). **Mitigation**: Whether to bring these commits into the migration is an owner decision (see Open Decisions #3). If included, they must be merged into origin/master first, or carried forward as new commits on the migration branch.
 
-8. **No CI configured**: The worktree has no `.github` or `.forgejo` directories. **Mitigation**: Add CI as the very first step (Stage 0).
+8. **No CI configured**: The repository has no CI yet. **Mitigation**: Add CI as the very first step (Stage 0).
 
 ## Open Decisions for the Owner
 
@@ -194,7 +194,7 @@ myfriendz/
 
 2. **Room version**: Keep Room 2.7.2 (multiplatform — ships `room-runtime-iosarm64` and `room-runtime-jvm` per `group-index.xml`) vs. migrate to Room 3.x (later upgrade, adds JS/Wasm, KSP-only, coroutine-only DAOs)? Recommended: Keep Room 2.7.2 for the KMP migration; Room 3.x is a separate later upgrade with its own justification.
 
-3. **Room schema migration for Tag/FriendTag**: Add Tag/FriendTag entities in the first Compose migration (requires v1→v2 migration) or wait until a later stage? **Owner decision**: The Tag/FriendTag entities exist only on local commits (`7eebd7c`, `151a76d`) on branch `feat/contact-tags-filtering` which does not exist on origin/master. The local branch contains Cadence enum, CustomCadence data class, Tag/FriendTag entities, TagDao, TagRepository/TagRepositoryImpl, TagUseCase/GetAllTags. On origin/master (the base of this worktree), only FriendRepository.kt and FriendUseCase.kt exist in the domain layer. **Decision required: bring these local commits into the migration (merge into origin/master first), or discard them entirely.**
+3. **Room schema migration for Tag/FriendTag**: Add Tag/FriendTag entities in the first Compose migration (requires v1→v2 migration) or wait until a later stage? **Owner decision**: The Tag/FriendTag entities exist only on local commits (`7eebd7c`, `151a76d`) on branch `feat/contact-tags-filtering` which is local only and not pushed. The local branch contains Cadence enum, CustomCadence data class, Tag/FriendTag entities, TagDao, TagRepository/TagRepositoryImpl, TagUseCase/GetAllTags. On origin/master (the base of this worktree), only FriendRepository.kt and FriendUseCase.kt exist in the domain layer. **Decision required: bring these local commits into the migration (merge into origin/master first), or discard them entirely.**
 
 4. **Cadence enum in Friend entity**: The current `Friend.frequency: String` is a raw string. The local commit adds a `Cadence` enum. Should the migration replace `frequency: String` with `cadence: Cadence` in the Friend entity (requires schema migration), or keep them separate? Recommended: Replace `frequency` with `cadence` in the same stage as the Compose migration (requires v1→v2 migration), if the owner decides to include the local commits.
 
@@ -208,11 +208,11 @@ myfriendz/
 
 ## Migration Order (Recommended)
 
-1. **Stage 0 — CI + schema baseline**: Add CI configuration (`.github/workflows/` or equivalent). Export the current v1 Room schema (`exportSchema = true`). Verify the exported schema matches the Friend entity. **Outcome: CI green on origin/master, v1 schema exported.**
+1. **Stage 0 — CI + schema baseline**: Add CI configuration (GitHub Actions, `.github/workflows/`). Export the current v1 Room schema (`exportSchema = true`). Verify the exported schema matches the Friend entity. **Outcome: CI green on origin/master, v1 schema exported.**
 
 2. **Stage 1 — Separate layers**: Ensure domain layer (UseCases, Repository interfaces) is clean and testable. Ensure ViewModels are platform-agnostic (no Android imports). Add unit tests for any gaps. Replace `java.time.LocalDate` with `kotlinx.datetime.LocalDate` in the files that will become shared (Friend.kt, FriendUseCase.kt, Converters.kt). **Outcome: same `com.egarcia.myfriendz` package, same `applicationId`, same APK, but with clean layer separation and no `java.time` in the future shared module.**
 
-3. **Stage 2 — Create `:shared` + `:androidApp`**: Create `:shared` module with `commonMain` source set. Move platform-agnostic code (domain, data models, use cases, repositories) into `:shared`. Create `:androidApp` module as the Android shell (Application, MainActivity). Keep Room 2.7.2 (multiplatform — `room-runtime-iosarm64`, `room-runtime-jvm` confirmed). Define entities, DAOs, and schema in commonMain; provide `BundledSQLiteDriver` / `NativeSQLiteDriver` in androidMain. Keep existing XML screens and Fragments unchanged — UI migration is in Stage 3. **Outcome: `:shared` + `:androidApp` modules, Room 2.7.2 with schema export, v1→v2 migration written and tested, XML UI preserved.**
+3. **Stage 2 — Create `:shared` + `:androidApp`**: Create `:shared` module with `commonMain` source set. Move platform-agnostic code (domain, data models, use cases, repositories) into `:shared`. Create `:androidApp` module as the Android shell (Application, MainActivity). Keep Room 2.7.2 (multiplatform — `room-runtime-iosarm64`, `room-runtime-jvm` confirmed). Define entities, DAOs, and schema in commonMain; provide the driver per platform (`BundledSQLiteDriver` or `AndroidSQLiteDriver` in androidMain). Keep existing XML screens and Fragments unchanged — UI migration is in Stage 3. **Outcome: `:shared` + `:androidApp` modules, Room 2.7.2 with schema export, schema unchanged at v1, XML UI preserved.**
 
 4. **Stage 3 — Compose UI migration (screen by screen)**:
    1. Migrate FriendsList screen to Compose (RecyclerView → LazyColumn).

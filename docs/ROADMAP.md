@@ -7,7 +7,7 @@ Migrate `myfriendz` from a native Android app (XML + Fragments + Navigation Comp
 ## Stages
 
 ### Stage 0 — CI + schema baseline (NEW)
-- Add CI configuration (`.github/workflows/` or equivalent). The worktree has no `.github` or `.forgejo` directories.
+- Add CI configuration with GitHub Actions (`.github/workflows/`). The repository has no CI yet.
 - Configure CI to run: `./gradlew assembleDebug`, unit tests, lintDebug on every push.
 - Export the current v1 Room schema: set `exportSchema = true` in the `@Database` annotation, verify the exported JSON matches the current `Friend` entity.
 - **Outcome**: CI pipeline green on origin/master; v1 schema file exported and verified.
